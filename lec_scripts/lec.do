@@ -1,6 +1,6 @@
 # Run from the repository root in Conformal Tcl mode.
-# Export lib_file and revised_netlist before launching Conformal.
-foreach name {lib_file revised_netlist} {
+# Set lib_file, lec_run and the matching report directory before launching Conformal.
+foreach name {lib_file lec_run} {
     if {![info exists ::env($name)] || [string trim $::env($name)] eq ""} {
         error "Export $name before launching Conformal."
     }
@@ -8,7 +8,15 @@ foreach name {lib_file revised_netlist} {
 
 set libraries $::env(lib_file)
 set golden [file normalize rtl/dsss_32_controller.v]
-set revised [file normalize $::env(revised_netlist)]
+switch -- $::env(lec_run) {
+    baseline  {set report_var BASELINE_REPORT_DIR}
+    optimised {set report_var OPTIMISED_REPORT_DIR}
+    default   {error "lec_run must be baseline or optimised."}
+}
+if {![info exists ::env($report_var)] || [string trim $::env($report_var)] eq ""} {
+    error "Set $report_var from the matching synthesis report_dir.txt."
+}
+set revised [file normalize [file join $::env($report_var) dsss_32_controller_mapped.v]]
 foreach input_file [concat $libraries [list $golden $revised]] {
     if {![file isfile $input_file] || ![file readable $input_file]} {
         error "Cannot read $input_file."

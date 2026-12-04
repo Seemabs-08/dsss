@@ -34,17 +34,25 @@ Choose the assignment for the run you are about to start. For each LEC run, use 
 
 ## 2. Run synthesis
 
-From the repository root, set the library list before each Genus invocation. Each command starts a fresh batch session.
+From the repository root, run each synthesis configuration in its own Genus process. The Tcl script writes its actual `report_dir` to a separate `report_dir.txt` after the run completes. Because Genus runs as a child process, load that file into the parent C shell with `setenv`.
 
 ```csh
-# Baseline
 setenv lib_file '/path/to/reference.lib'
 genus -batch -files synthesis_scripts/syn_dsss_baseline.tcl
+if ($status == 0 && -r dsss_32_controller/baseline/report_dir.txt) then
+    setenv BASELINE_REPORT_DIR "`cat dsss_32_controller/baseline/report_dir.txt`"
+endif
+```
 
-# With additional cells
+```csh
 setenv lib_file '/path/to/reference.lib /path/to/additional.lib'
 genus -batch -files synthesis_scripts/syn_dsss_optimised.tcl
+if ($status == 0 && -r dsss_32_controller/optimised/report_dir.txt) then
+    setenv OPTIMISED_REPORT_DIR "`cat dsss_32_controller/optimised/report_dir.txt`"
+endif
 ```
+
+Each handoff file records the latest completed run for that configuration. If a run fails, investigate it before proceeding to LEC with an older directory. In a new shell, reload the relevant handoff file with the same `setenv` command.
 
 Both scripts read the same RTL and SDC. Start with the same Genus version and use the same RTL revision and constraints when comparing the runs.
 
@@ -74,21 +82,21 @@ Some reports depend on the installed Genus release. If an expected file is absen
 
 ## 4. Check logic equivalence
 
-Run Conformal once for each synthesized netlist. Export `revised_netlist` with the exact path printed by the corresponding Genus run. Substitute the actual run directory for `run_example` below.
+Run Conformal separately for each mapped netlist. Set `lec_run` to select the corresponding report directory and set `lib_file` to the library list used for that synthesis run.
 
 ```csh
-# Baseline netlist
 setenv lib_file '/path/to/reference.lib'
-setenv revised_netlist "$cwd/dsss_32_controller/baseline/run_example/dsss_32_controller_mapped.v"
+setenv lec_run baseline
 lec -nogui -tclmode -dofile lec_scripts/lec.do
 ```
 
 ```csh
-# Netlist mapped with additional cells
 setenv lib_file '/path/to/reference.lib /path/to/additional.lib'
-setenv revised_netlist "$cwd/dsss_32_controller/optimised/run_example/dsss_32_controller_mapped.v"
+setenv lec_run optimised
 lec -nogui -tclmode -dofile lec_scripts/lec.do
 ```
+
+The dofile finds `dsss_32_controller_mapped.v` inside `BASELINE_REPORT_DIR` or `OPTIMISED_REPORT_DIR`.
 
 The dofile uses `rtl/dsss_32_controller.v` as the golden design. It compares each selected netlist against that RTL and writes a separate `lec_<epoch>_<pid>/` folder beside the netlist.
 
@@ -110,4 +118,4 @@ iverilog -g2012 -o dsss_sim rtl/dsss_32_controller.v test_benches/dsss_32_contro
 vvp dsss_sim
 ```
 
-Inspect the console result and any waveform the testbench generates. Keep generated netlists, reports, waveforms, logs, and local libraries outside version control unless approved for redistribution.
+Inspect the console result and any waveform the testbench generates. Keep generated netlists, reports, run-directory handoff files, waveforms, logs, and local libraries outside version control unless approved for redistribution.

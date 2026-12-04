@@ -266,3 +266,12 @@ puts " Database     : ${report_dir}/${top}_synth.db"
 puts " Constraints  : ${report_dir}/${top}_mapped.sdc"
 puts "=================================================="
 ###############################################################################
+
+# Publish the latest completed run directory for the parent shell to load.
+set handoff_file [file join [file dirname $report_dir] report_dir.txt]
+set handoff_tmp "${handoff_file}.[pid].tmp"
+set handoff_channel [open $handoff_tmp w]
+puts $handoff_channel [file normalize $report_dir]
+close $handoff_channel
+file rename -force $handoff_tmp $handoff_file
+puts " LEC handoff  : $handoff_file"
