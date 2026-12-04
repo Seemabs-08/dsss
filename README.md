@@ -13,51 +13,37 @@ This repository contains the Verilog RTL and testbench for a 32-chip direct sequ
 | `synthesis_scripts/syn_dsss_optimised.tcl` | Synthesis flow with additional library cells |
 | `lec_scripts/lec.do` | Equivalence check for one mapped netlist |
 
-Run all commands from the repository root. Ensure `genus` and `lec` are available in your shell and that you have access to the required Liberty files. The examples use a POSIX shell such as Bash.
+Run all commands from the repository root. Ensure `genus` and `lec` are available in your shell and that you have access to the required Liberty files. The commands below use C shell (`csh` or `tcsh`).
 
 ## 1. Set the library environment variable
 
-Export the case-sensitive variable `lib_file` in the shell **before** launching Genus or Conformal. Its value is a Tcl list of Liberty paths. Replace the example paths with readable absolute paths on your system.
+Set the case-sensitive environment variable `lib_file` in the shell **before** launching Genus or Conformal. Its value is a Tcl list of Liberty paths. Replace the example paths with readable absolute paths on your system.
 
-```sh
+```csh
 # Baseline configuration
-export lib_file='/path/to/reference.lib'
+setenv lib_file '/path/to/reference.lib'
 
 # Configuration with additional cells
-export lib_file='/path/to/reference.lib /path/to/additional.lib'
+setenv lib_file '/path/to/reference.lib /path/to/additional.lib'
 
 # Example when a path contains spaces
-export lib_file='{/path/with spaces/reference.lib} /path/to/additional.lib'
+setenv lib_file '{/path/with spaces/reference.lib} /path/to/additional.lib'
 ```
 
 Choose the assignment for the run you are about to start. For each LEC run, use the same library list that produced the mapped netlist.
 
 ## 2. Run synthesis
 
-For the baseline run, set the reference library and start Genus:
+From the repository root, set the library list before each Genus invocation. Each command starts a fresh batch session.
 
-```sh
-export lib_file='/path/to/reference.lib'
-genus
-```
+```csh
+# Baseline
+setenv lib_file '/path/to/reference.lib'
+genus -batch -files synthesis_scripts/syn_dsss_baseline.tcl
 
-At the Genus prompt:
-
-```tcl
-source synthesis_scripts/syn_dsss_baseline.tcl
-```
-
-For the second run, exit the first Genus session, set the combined library list in the shell, and start a fresh session:
-
-```sh
-export lib_file='/path/to/reference.lib /path/to/additional.lib'
-genus
-```
-
-At the new Genus prompt:
-
-```tcl
-source synthesis_scripts/syn_dsss_optimised.tcl
+# With additional cells
+setenv lib_file '/path/to/reference.lib /path/to/additional.lib'
+genus -batch -files synthesis_scripts/syn_dsss_optimised.tcl
 ```
 
 Both scripts read the same RTL and SDC. Start with the same Genus version and use the same RTL revision and constraints when comparing the runs.
@@ -90,17 +76,17 @@ Some reports depend on the installed Genus release. If an expected file is absen
 
 Run Conformal once for each synthesized netlist. Export `revised_netlist` with the exact path printed by the corresponding Genus run. Substitute the actual run directory for `run_example` below.
 
-```sh
+```csh
 # Baseline netlist
-export lib_file='/path/to/reference.lib'
-export revised_netlist="$PWD/dsss_32_controller/baseline/run_example/dsss_32_controller_mapped.v"
+setenv lib_file '/path/to/reference.lib'
+setenv revised_netlist "$cwd/dsss_32_controller/baseline/run_example/dsss_32_controller_mapped.v"
 lec -nogui -tclmode -dofile lec_scripts/lec.do
 ```
 
-```sh
+```csh
 # Netlist mapped with additional cells
-export lib_file='/path/to/reference.lib /path/to/additional.lib'
-export revised_netlist="$PWD/dsss_32_controller/optimised/run_example/dsss_32_controller_mapped.v"
+setenv lib_file '/path/to/reference.lib /path/to/additional.lib'
+setenv revised_netlist "$cwd/dsss_32_controller/optimised/run_example/dsss_32_controller_mapped.v"
 lec -nogui -tclmode -dofile lec_scripts/lec.do
 ```
 
@@ -119,7 +105,7 @@ A completed command alone does not establish equivalence. Accept the result afte
 
 With Icarus Verilog installed, compile and run the provided testbench from the repository root:
 
-```sh
+```csh
 iverilog -g2012 -o dsss_sim rtl/dsss_32_controller.v test_benches/dsss_32_controller_tb.v
 vvp dsss_sim
 ```
