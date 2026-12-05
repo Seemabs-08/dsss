@@ -1,27 +1,46 @@
 # Run from the repository root in Conformal Tcl mode.
-# Set lib_file, lec_run and the matching report directory before launching Conformal.
+# Set lib_file and lec_run before launching Conformal.
 foreach name {lib_file lec_run} {
     if {![info exists ::env($name)] || [string trim $::env($name)] eq ""} {
-        error "Export $name before launching Conformal."
+        error "Set $name before launching Conformal (setenv in C shell)."
     }
 }
 
 set libraries $::env(lib_file)
 set golden [file normalize rtl/dsss_32_controller.v]
-switch -- $::env(lec_run) {
-    baseline  {set report_var BASELINE_REPORT_DIR}
-    optimised {set report_var OPTIMISED_REPORT_DIR}
-    default   {error "lec_run must be baseline or optimised."}
+set run_type $::env(lec_run)
+
+switch -- $run_type {
+    baseline -
+    optimised {}
+    default {error "lec_run must be baseline or optimised."}
 }
-if {![info exists ::env($report_var)] || [string trim $::env($report_var)] eq ""} {
-    error "Set $report_var from the matching synthesis report_dir.txt."
+
+set handoff [file normalize [file join dsss_32_controller $run_type report_dir.txt]]
+if {![file isfile $handoff] || ![file readable $handoff]} {
+    error "Cannot read $handoff. Complete $run_type synthesis and launch Conformal from the repository root."
 }
-set revised [file normalize [file join $::env($report_var) dsss_32_controller_mapped.v]]
+
+set handoff_file [open $handoff r]
+try {
+    set synthesis_dir [string trim [read $handoff_file]]
+} finally {
+    close $handoff_file
+}
+
+if {[file pathtype $synthesis_dir] ne "absolute" || ![file isdirectory $synthesis_dir]} {
+    error "The synthesis directory recorded in $handoff is invalid: $synthesis_dir"
+}
+
+set revised [file normalize [file join $synthesis_dir dsss_32_controller_mapped.v]]
+puts "LEC ($run_type) revised netlist: $revised"
+
 foreach input_file [concat $libraries [list $golden $revised]] {
     if {![file isfile $input_file] || ![file readable $input_file]} {
         error "Cannot read $input_file."
     }
 }
+
 if {$golden eq $revised} {
     error "The revised netlist must be distinct from the golden RTL."
 }
