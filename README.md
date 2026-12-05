@@ -34,28 +34,25 @@ Choose the assignment for the run you are about to start. For each LEC run, use 
 
 ## 2. Run synthesis
 
-From the repository root in C shell, launch both flows as background jobs. Each child process inherits the library list set before it starts.
+From the repository root, run each synthesis configuration in its own Genus process. The Tcl script writes its actual `report_dir` to a separate `report_dir.txt` after the run completes. Because Genus runs as a child process, load that file into the parent C shell with `setenv`.
 
 ```csh
 setenv lib_file '/path/to/reference.lib'
-sh run_flow.sh baseline &
+genus -batch -files synthesis_scripts/syn_dsss_baseline.tcl
+if ($status == 0 && -r dsss_32_controller/baseline/report_dir.txt) then
+    setenv BASELINE_REPORT_DIR "`cat dsss_32_controller/baseline/report_dir.txt`"
+endif
+```
 
+```csh
 setenv lib_file '/path/to/reference.lib /path/to/additional.lib'
-sh run_flow.sh optimised &
-
-wait
+genus -batch -files synthesis_scripts/syn_dsss_optimised.tcl
+if ($status == 0 && -r dsss_32_controller/optimised/report_dir.txt) then
+    setenv OPTIMISED_REPORT_DIR "`cat dsss_32_controller/optimised/report_dir.txt`"
+endif
 ```
 
-Each job starts LEC as soon as its own synthesis and mapped-netlist checks succeed. The launcher saves console logs in a unique `flow_*` directory under the selected configuration and passes that job's handoff file directly to LEC. Concurrent runs require sufficient Genus and Conformal licenses. If Conformal licenses are limited, run synthesis separately and use the standalone LEC instructions below.
-
-To run synthesis alone, set `lib_file` for the selected configuration and launch its script in Genus. Give parallel Genus sessions distinct log prefixes.
-
-```csh
-setenv lib_file '/path/to/reference.lib'
-genus -batch -abort_on_error -log genus_baseline -files synthesis_scripts/syn_dsss_baseline.tcl
-```
-
-For the other configuration, use its combined library list, `-log genus_optimised`, and `synthesis_scripts/syn_dsss_optimised.tcl`. Each standalone synthesis writes its last completed run directory to its configuration's `report_dir.txt`.
+Each handoff file records the latest completed run for that configuration. If a run fails, investigate it before proceeding to LEC with an older directory. In a new shell, reload the relevant handoff file with the same `setenv` command.
 
 Both scripts read the same RTL and SDC. Start with the same Genus version and use the same RTL revision and constraints when comparing the runs.
 
@@ -85,19 +82,21 @@ Some reports depend on the installed Genus release. If an expected file is absen
 
 ## 4. Check logic equivalence
 
-After standalone synthesis succeeds, start LEC from the repository root in any shell session. Set the matching library list and select the run. LEC reads that configuration's `report_dir.txt` automatically.
+Run Conformal separately for each mapped netlist. Set `lec_run` to select the corresponding report directory and set `lib_file` to the library list used for that synthesis run.
 
 ```csh
 setenv lib_file '/path/to/reference.lib'
 setenv lec_run baseline
 lec -nogui -tclmode -dofile lec_scripts/lec.do
+```
 
+```csh
 setenv lib_file '/path/to/reference.lib /path/to/additional.lib'
 setenv lec_run optimised
 lec -nogui -tclmode -dofile lec_scripts/lec.do
 ```
 
-The standalone handoff points to the last completed synthesis. If your latest synthesis failed, inspect its log before launching LEC. To select a particular run, set `BASELINE_REPORT_DIR` or `OPTIMISED_REPORT_DIR` explicitly; these override standalone handoff files.
+The dofile finds `dsss_32_controller_mapped.v` inside `BASELINE_REPORT_DIR` or `OPTIMISED_REPORT_DIR`.
 
 The dofile uses `rtl/dsss_32_controller.v` as the golden design. It compares each selected netlist against that RTL and writes a separate `lec_<epoch>_<pid>/` folder beside the netlist.
 
